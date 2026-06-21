@@ -170,3 +170,4 @@ dist/
 MIT License
 
 ---
+***Take care of yourself, and be well.***

@@ -2070,10 +2070,12 @@ class MainWindow(QMainWindow):
             except Exception as e:
                 QMessageBox.critical(self, "归档错误", f"归档过程中发生错误：{str(e)}")
 
-#    def show_about(self):
-#        QMessageBox.about(self, "关于",
-#            "请输入文本")
-
+    def show_about(self):
+        QMessageBox.about(self, "关于",
+            f"{config.APP_NAME} - 全病程归档平台\n基于 PySide6 开发\n\n"
+            "https://github.com/Howaaard0423 （半橙品）\n\n"
+            "Take care of yourself, and be well.")
+    """
     def show_about(self):
         dialog = QDialog(self)
         dialog.setWindowTitle("关于")
@@ -2087,8 +2089,6 @@ class MainWindow(QMainWindow):
         about_text = QTextEdit()
         about_text.setReadOnly(True)
         about_text.setPlainText(
-            f"{config.APP_NAME} - 全病程归档平台\n基于 PySide6 开发\n\n"
-            "26/04/30 Version 1.0\n  -支持病历管理、图片查看、主题切换等功能\n\n"
             "26/05/05\n  -支持多文件拖拽上传，支持OCR识别文件类型\n"
             "26/05/06\n  -支持DICOM序列上传及预览\n  -添加程序Icon\n  -修改备注栏样式\n  -新增自动删除uploads内空文件夹\n"
             "26/05/07\n  -患者节点处可右键删除\n"
@@ -2100,13 +2100,12 @@ class MainWindow(QMainWindow):
             "26/05/19\n  -新增快捷键设置界面，支持自定义快捷键\n  -新增血压跟踪功能，支持记录和查看血压数据\n\n"
             "26/06/10\n  -新增血糖跟踪功能，支持记录和查看血糖数据\n  -新增血压和血糖数据的导出功能\n\n"
             "26/06/11\n  -新建档案模块新增纯文本记录功能\n\n"
-            "非常好Vibe Coding, 爱来自半橙品\n\n"
-            "Take care of yourself, and be well.")
         # 设置样式保持与主题一致
         about_text.setStyleSheet("background-color: transparent;")
         scroll.setWidget(about_text)
         layout.addWidget(scroll)
         dialog.exec()
+    """
 
     def show_welcome_page(self):
         self.right_stack.setCurrentIndex(0)
