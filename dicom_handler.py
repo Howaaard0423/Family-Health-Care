@@ -108,5 +108,6 @@ def get_frame_pixmap(file_path, frame_index=0):
     # 转换为 QImage 并返回 QPixmap
     height, width = pixel_array.shape
     bytes_per_line = width
+    pixel_array = np.ascontiguousarray(pixel_array, dtype=np.uint8)
     qimg = QImage(pixel_array.data, width, height, bytes_per_line, QImage.Format_Grayscale8)
     return QPixmap.fromImage(qimg)

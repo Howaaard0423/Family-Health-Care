@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import pyzipper
+import config
 from datetime import datetime
 from pathlib import Path
 
@@ -32,14 +33,14 @@ class BackupWorker(QThread):
             temp_dir.mkdir(parents=True, exist_ok=True)
 
             # 复制数据库文件
-            shutil.copy2(self.db_path, temp_dir / "family_health.db")
+            shutil.copy2(self.db_path, temp_dir / config.DB_FILENAME)
             self.progress.emit(20, "已复制数据库文件")
 
             # 复制 uploads 文件夹
             if os.path.exists(self.uploads_path):
-                dest_uploads = temp_dir / "uploads"
+                dest_uploads = temp_dir / config.UPLOADS_DIR
                 shutil.copytree(self.uploads_path, dest_uploads, dirs_exist_ok=True)
-            self.progress.emit(50, "已复制 uploads 文件夹")
+            self.progress.emit(50, f"已复制 {config.UPLOADS_DIR} 文件夹")
 
             # 创建加密 ZIP
             with pyzipper.AESZipFile(self.save_path, 'w', compression=pyzipper.ZIP_DEFLATED, encryption=pyzipper.WZ_AES) as zipf:
@@ -90,34 +91,59 @@ class RestoreWorker(QThread):
             self.progress.emit(30, "解压完成，验证文件完整性...")
 
             # 检查必备文件
-            db_file = temp_restore / "family_health.db"
-            uploads_dir = temp_restore / "uploads"
+            db_file = temp_restore / config.DB_FILENAME
+            uploads_dir = temp_restore / config.UPLOADS_DIR
             if not db_file.exists():
-                self.error.emit("备份文件中缺少数据库文件 family_health.db")
+                self.error.emit(f"备份文件中缺少数据库文件 {config.DB_FILENAME}")
                 return
             self.progress.emit(50, "文件完整性验证通过，正在替换数据...")
 
             # 备份当前数据（以防恢复失败）
-            bak_db = self.target_dir / "family_health.db.bak"
-            bak_uploads = self.target_dir / "uploads_old"
+            bak_db = self.target_dir / f"{config.DB_FILENAME}.bak"
+            bak_uploads = self.target_dir / f"{config.UPLOADS_DIR}_old"
+            restore_success = False
+
+            # 如果备份已存在，先删除
             if bak_db.exists():
-                bak_db.unlink()
+                os.remove(bak_db)
             if bak_uploads.exists():
                 shutil.rmtree(bak_uploads, ignore_errors=True)
 
-            shutil.copy2(self.target_dir / "family_health.db", bak_db)
-            if (self.target_dir / "uploads").exists():
-                shutil.move(self.target_dir / "uploads", bak_uploads)
+            # 备份当前数据
+            shutil.copy2(self.target_dir / config.DB_FILENAME, bak_db)
+            if (self.target_dir / config.UPLOADS_DIR).exists():
+                shutil.move(self.target_dir / config.UPLOADS_DIR, bak_uploads)
 
-            # 替换数据库
-            shutil.copy2(db_file, self.target_dir / "family_health.db")
-            # 替换 uploads
-            if uploads_dir.exists():
-                shutil.copytree(uploads_dir, self.target_dir / "uploads", dirs_exist_ok=True)
+            # 恢复数据库和 uploads
+            try:
+                shutil.copy2(db_file, self.target_dir / config.DB_FILENAME)
+                # 替换 uploads
+                if uploads_dir.exists():
+                    if (self.target_dir / config.UPLOADS_DIR).exists():
+                        shutil.rmtree(self.target_dir / config.UPLOADS_DIR, ignore_errors=True)
+                    shutil.copytree(uploads_dir, self.target_dir / config.UPLOADS_DIR, dirs_exist_ok=True)
+                restore_success = True
+            except Exception as restore_error:
+                # 恢复失败，回滚到原始状态
+                if bak_uploads.exists():
+                    if (self.target_dir / config.UPLOADS_DIR).exists():
+                        shutil.rmtree(self.target_dir / config.UPLOADS_DIR, ignore_errors=True)
+                    shutil.move(str(bak_uploads), str(self.target_dir / config.UPLOADS_DIR))
+                if bak_db.exists():
+                    shutil.copy2(bak_db, self.target_dir / config.DB_FILENAME)
+                self.error.emit(f"恢复失败，已回滚: {str(restore_error)}")
+                shutil.rmtree(temp_restore, ignore_errors=True)
+                return
+
             self.progress.emit(90, "数据替换完成，正在清理...")
 
             # 清理临时目录
             shutil.rmtree(temp_restore, ignore_errors=True)
+            # 清理备份目录
+            if bak_uploads.exists():
+                shutil.rmtree(bak_uploads, ignore_errors=True)
+            if bak_db.exists():
+                os.remove(bak_db)
             self.progress.emit(100, "恢复完成，请重启程序")
             self.finished.emit()
         except pyzipper.zipfile.BadZipFile:

@@ -121,8 +121,8 @@ class SplashScreen(QWidget):
 
 # ==================== 数据库管理 ====================
 class Database:
-    def __init__(self, db_path="family_health.db"):
-        self.db_path = db_path
+    def __init__(self, db_path=None):
+        self.db_path = db_path if db_path else config.DB_FILENAME
         self.init_db()
         self.migrate_db()
 
@@ -540,7 +540,7 @@ class Database:
         visit = self.get_visit_by_id(visit_id)
         if visit:
             patient_name = visit['patient_name']
-            folder_path = Path("uploads") / patient_name / str(visit_id)
+            folder_path = Path(config.UPLOADS_DIR) / patient_name / str(visit_id)
             if folder_path.exists():
                 try:
                     # 先移除文件夹内所有文件的只读属性
@@ -1237,14 +1237,14 @@ class EditVisitDialog(QDialog):
     #批量导入方法
     def batch_import_images(self):
         """仅导入图片，调用OCR"""
-        file_paths, _ = QFileDialog.getOpenFileNames(self, "选择图片文件", "", "图片文件 (*.jpg *.jpeg *.png *.bmp)")
+        file_paths, _ = QFileDialog.getOpenFileNames(self, "选择图片文件", "", config.IMAGE_FILTER)
         if file_paths:
             self._start_batch_import(file_paths)
 
     def batch_import_documents(self):
         """仅导入非图片文件，不调用OCR"""
         file_paths, _ = QFileDialog.getOpenFileNames(self, "选择其他文件", "", 
-            "所有文件 (*.pdf *.doc *.docx *.xls *.xlsx *.txt *.md *.ppt *.pptx);;文档文件 (*.pdf *.doc *.docx *.txt *.md);;表格文件 (*.xls *.xlsx);;演示文稿 (*.ppt *.pptx)")
+            config.ALL_FILES_COMBINED)
         # 过滤掉图片文件（防止误选）
         file_paths = [p for p in file_paths if not is_image_file(p)]
         if file_paths:
@@ -1377,7 +1377,7 @@ class EditVisitDialog(QDialog):
         new_report_date = self.report_date_edit.date().toString("yyyy-MM-dd")
         new_hospital = self.hospital_combo.currentText().strip()
         if not new_hospital:
-            new_hospital = "未知医院"
+            new_hospital = config.DEFAULT_HOSPITAL
 
         old_patient_id = self.visit_data['patient_id']
         new_patient_id = self.db.add_or_get_patient(new_patient_name)
@@ -1386,8 +1386,8 @@ class EditVisitDialog(QDialog):
         if new_patient_id != old_patient_id:
             old_patient_name = self.visit_data['patient_name']
             new_patient_name = new_patient_name
-            old_dir = Path("uploads") / old_patient_name / str(self.visit_id)
-            new_dir = Path("uploads") / new_patient_name / str(self.visit_id)
+            old_dir = Path(config.UPLOADS_DIR) / old_patient_name / str(self.visit_id)
+            new_dir = Path(config.UPLOADS_DIR) / new_patient_name / str(self.visit_id)
             if old_dir.exists() and old_dir != new_dir:
                 new_dir.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(old_dir), str(new_dir))
@@ -1506,7 +1506,7 @@ class MainWindow(QMainWindow):
         self.suppress_missing_warning = False
         self.settings = QSettings(config.ORG_NAME, config.APP_NAME)
         self.hotkey_manager = HotkeyManager()
-        self.setWindowTitle("家庭病历档案")
+        self.setWindowTitle(config.APP_NAME)
         self.setMinimumSize(900, 600)
         self.resize(900, 600)
         self.setup_ui()
@@ -1792,7 +1792,7 @@ class MainWindow(QMainWindow):
 
         # 4. 扫描 uploads 文件夹，找出孤立文件（排除 DICOM 序列文件夹内的文件）
         orphan_files = []
-        uploads_dir = Path("uploads")
+        uploads_dir = Path(config.UPLOADS_DIR)
         if uploads_dir.exists():
             all_files = []
             # 递归遍历，但跳过 DICOM 序列文件夹内的所有内容
@@ -1899,7 +1899,7 @@ class MainWindow(QMainWindow):
         if not ok or not password:
             return
         # 启动后台线程
-        self.backup_worker = BackupWorker(self.db.db_path, "uploads", save_path, password)
+        self.backup_worker = BackupWorker(self.db.db_path, config.UPLOADS_DIR, save_path, password)
         self.backup_worker.progress.connect(self.on_backup_progress)
         self.backup_worker.finished.connect(self.on_backup_finished)
         self.backup_worker.error.connect(self.on_backup_error)
@@ -2087,7 +2087,7 @@ class MainWindow(QMainWindow):
         about_text = QTextEdit()
         about_text.setReadOnly(True)
         about_text.setPlainText(
-            "家庭病历档案 - 全病程归档平台\n基于 PySide6 开发\n\n"
+            f"{config.APP_NAME} - 全病程归档平台\n基于 PySide6 开发\n\n"
             "26/04/30 Version 1.0\n  -支持病历管理、图片查看、主题切换等功能\n\n"
             "26/05/05\n  -支持多文件拖拽上传，支持OCR识别文件类型\n"
             "26/05/06\n  -支持DICOM序列上传及预览\n  -添加程序Icon\n  -修改备注栏样式\n  -新增自动删除uploads内空文件夹\n"
@@ -2245,7 +2245,7 @@ class MainWindow(QMainWindow):
                     patient_id = self.db.add_or_get_patient(data['patient_name'])
                     visit_id = self.db.add_visit(patient_id, data['report_date'],
                                                 data['diagnosis'], data['hospital'])
-                    target_dir = Path("uploads") / data['patient_name'] / str(visit_id)
+                    target_dir = Path(config.UPLOADS_DIR) / data['patient_name'] / str(visit_id)
                     target_dir.mkdir(parents=True, exist_ok=True)
 
                     # 处理纯文本记录
@@ -2436,7 +2436,7 @@ class MainWindow(QMainWindow):
         )
         if reply == QMessageBox.Yes:
             # 1. 删除物理文件夹（uploads/患者名/）
-            patient_folder = Path("uploads") / patient_name
+            patient_folder = Path(config.UPLOADS_DIR) / patient_name
             if patient_folder.exists():
                 try:
                     shutil.rmtree(patient_folder)
@@ -2452,11 +2452,11 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         """主窗口关闭时，清理 uploads 和 archive_uploads 目录下的所有空文件夹"""
-        uploads_dir = Path("uploads")
+        uploads_dir = Path(config.UPLOADS_DIR)
         if uploads_dir.exists():
             self._remove_empty_dirs(uploads_dir)
         # 清理 archive_uploads 空文件夹（如果存在）
-        archive_dir = Path("archive_uploads")
+        archive_dir = Path(config.ARCHIVE_UPLOADS_DIR)
         if archive_dir.exists():
             self._remove_empty_dirs(archive_dir)
         event.accept()
@@ -2504,7 +2504,7 @@ def main():
     else:
         print("自定义字体加载失败，使用系统默认字体")
     
-    app.setApplicationName("家庭病历档案")
+    app.setApplicationName(config.APP_NAME)
     
     #加载开屏动画
     gif_path = resource_path("loading.gif")

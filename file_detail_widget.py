@@ -56,7 +56,7 @@ class FileDetailWidget(QWidget):
         top_bar.addStretch()
         self.close_btn = QPushButton("✖")
         self.close_btn.setFixedSize(25, 25)
-        self.close_btn.clicked.connect(self.closeRequested.emit)
+        self.close_btn.clicked.connect(lambda: self.closeRequested.emit())
         top_bar.addWidget(self.close_btn)
         bg_layout.addLayout(top_bar)
         bg_layout.addSpacing(8)

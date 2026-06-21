@@ -44,7 +44,10 @@ class OCRThread(QThread):
                     doc_type = config.EXT_TO_DOC_TYPE.get(ext, self.default_type)
                 self.progress.emit(current, file_path, doc_type)
             except Exception as e:
+                error_msg = f"识别失败: {str(e)}"
+                print(f"[OCR Error] {file_path}: {e}")
                 self.progress.emit(current, file_path, "识别失败")
+                self.error.emit(error_msg)
         self.finished.emit()
 
 class BatchImportDialog(QDialog):

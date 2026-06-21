@@ -150,9 +150,9 @@ class ArchiveManager:
             if not report_date or report_date.strip() == "":
                 report_date = datetime.now().strftime("%Y-%m-%d")
             if not diagnosis or diagnosis.strip() == "":
-                diagnosis = "未知诊断"
+                diagnosis = config.DEFAULT_DIAGNOSIS
             if not hospital or hospital.strip() == "":
-                hospital = "未知医院"
+                hospital = config.DEFAULT_HOSPITAL
 
             # 验证日期格式
             try:
