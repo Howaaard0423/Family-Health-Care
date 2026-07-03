@@ -66,7 +66,7 @@
 
 ```bash
 # 安装基础依赖
-pip install pyside6 pytesseract pydicom numpy pillow pyzipper matplotlib
+pip install pyside6 pytesseract pydicom numpy pillow pyzipper matplotlib wordcloud
 
 # 如果需要Tesseract OCR支持（Windows）
 # 下载并安装：https://github.com/UB-Mannheim/tesseract/wiki
